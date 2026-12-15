@@ -8,6 +8,7 @@ pipeline {
 
     environment {
         IMAGE_TAG = 'v1.4'
+        PATH+DOCKER = 'C:\\Users\\omar\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin'
     }
 
     stages {
