@@ -8,6 +8,7 @@ pipeline {
 
     environment {
         IMAGE_TAG = 'v1.4'
+        KUBECONFIG = 'C:\\Users\\omar\\.kube\\config'
         PATH = "C:\\Users\\omar\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;C:\\Users\\omar\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Kubernetes.kind_Microsoft.Winget.Source_8wekyb3d8bbwe;${env.PATH}"
     }
 
