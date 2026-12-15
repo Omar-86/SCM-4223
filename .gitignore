@@ -1,0 +1,24 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+.vs/
+TestResults/
+artifacts/
+
+# User-specific files
+*.user
+*.suo
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pfx
+*.p12
+
+# IDE
+.idea/
+.vscode/
+**/appsettings.Development.json

@@ -1,0 +1,100 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: serviceb
+  namespace: scm-4223
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: serviceb
+  template:
+    metadata:
+      labels:
+        app: serviceb
+    spec:
+      containers:
+        - name: serviceb
+          image: scm-4223-serviceb:v1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5228
+              name: grpc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: serviceb
+  namespace: scm-4223
+spec:
+  selector:
+    app: serviceb
+  ports:
+    - name: grpc
+      port: 5228
+      targetPort: 5228
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: servicea
+  namespace: scm-4223
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: servicea
+  template:
+    metadata:
+      labels:
+        app: servicea
+    spec:
+      containers:
+        - name: servicea
+          image: scm-4223-servicea:v1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5126
+              name: http
+          env:
+            - name: ASPNETCORE_URLS
+              value: "http://+:5126"
+            - name: CapacityService__Address
+              value: "http://serviceb:5228"
+            - name: Jwt__Secret
+              valueFrom:
+                secretKeyRef:
+                  name: scm-4223-secrets
+                  key: jwt-secret
+            - name: Jwt__Issuer
+              value: "SCM-4223"
+            - name: Jwt__Audience
+              value: "SCM-4223-Clients"
+            - name: Admin__Username
+              value: "admin"
+            - name: Admin__Password
+              valueFrom:
+                secretKeyRef:
+                  name: scm-4223-secrets
+                  key: admin-password
+            - name: User__Username
+              value: "user"
+            - name: User__Password
+              valueFrom:
+                secretKeyRef:
+                  name: scm-4223-secrets
+                  key: user-password
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: servicea
+  namespace: scm-4223
+spec:
+  selector:
+    app: servicea
+  ports:
+    - name: http
+      port: 5126
+      targetPort: 5126

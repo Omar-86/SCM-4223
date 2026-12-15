@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Header/>
+  <soap:Body>
+    <GetAvailability xmlns="http://tempuri.org/">
+      <resourceId>INVALID-R9</resourceId>
+    </GetAvailability>
+  </soap:Body>
+</soap:Envelope>
