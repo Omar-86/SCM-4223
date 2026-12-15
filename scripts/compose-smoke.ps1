@@ -29,7 +29,7 @@ try {
     }
 
     $started = $true
-    docker compose -p $composeProject up -d --build
+    & 'C:\Users\omar\.docker\cli-plugins\docker-compose.exe' -p $composeProject up -d --build
     if ($LASTEXITCODE -ne 0) { throw 'Docker Compose failed to build or start the services.' }
 
     $deadline = [DateTime]::UtcNow.AddSeconds(90)
@@ -59,13 +59,13 @@ try {
     if ($after.remainingCapacity -ne 4237) { throw "Expected remaining R1 capacity 4237; received $($after.remainingCapacity)." }
     Write-Host 'PASS real REST reservation crossed Compose gRPC and reduced capacity by 6.'
 
-    $runningContainers = @(docker compose -p $composeProject ps --status running -q)
+    $runningContainers = @(& 'C:\Users\omar\.docker\cli-plugins\docker-compose.exe' -p $composeProject ps --status running -q)
     if ($LASTEXITCODE -ne 0 -or $runningContainers.Count -ne 2) {
         throw 'Both Compose containers were not running after the API operation.'
     }
     Write-Host 'PASS both Compose containers remained running.'
 
-    $logs = docker compose -p $composeProject logs --no-color --tail 100
+    $logs = & 'C:\Users\omar\.docker\cli-plugins\docker-compose.exe' -p $composeProject logs --no-color --tail 100
     if ($LASTEXITCODE -ne 0) { throw 'Could not read Compose logs.' }
     if (($logs -join "`n") -match 'Unhandled exception|Application startup exception') {
         throw 'Compose logs contain an application startup/runtime exception.'
@@ -74,7 +74,7 @@ try {
 }
 finally {
     if ($started) {
-        docker compose -p $composeProject down --remove-orphans
+        & 'C:\Users\omar\.docker\cli-plugins\docker-compose.exe' -p $composeProject down --remove-orphans
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Compose cleanup did not complete; inspect docker compose ps.' }
     }
     foreach ($name in $envNames) {
