@@ -1,169 +1,139 @@
 # SCM-4223 — Equipment Rental Microservices
 
-## 1. Project Overview
+Individual Software Configuration Management assignment. The solution has two independently runnable .NET 10 services: ServiceA owns rental transactions and exposes REST, SOAP 1.1, and WebSocket interfaces; ServiceB owns resource capacity and exposes gRPC.
 
-An Equipment Rental Management System implemented using a microservices architecture.
+## Assignment configuration
 
-The system consists of two services:
+See [`assignment-config.json`](assignment-config.json).
 
-- **ServiceA:** Handles rental transactions, REST APIs, authentication, WebSocket notifications, and SOAP availability requests.
-- **ServiceB:** Manages resource capacity through gRPC communication.
+| Resource | Initial capacity |
+| --- | ---: |
+| 4223-R1 | 4243 |
+| 4223-R2 | 4248 |
+| 4223-R3 | 4253 |
 
-## 2. Business Rules
+Credits equal `quantity × days`. Quantity must be positive and rental duration must be 1–4 days. ServiceA reserves, adjusts, and releases credits through ServiceB. Data is in memory and resets when a service restarts; the Admin reset endpoint resets both services.
 
-- Resource IDs: `4223-R1`, `4223-R2`, `4223-R3`.
-- Initial capacities:
-  - `4223-R1`: 4243
-  - `4223-R2`: 4248
-  - `4223-R3`: 4253
-- Rental duration must be between 1 and 4 days.
-- Quantity must be greater than zero.
-- Required credits are calculated as:
+## Prerequisites and dependencies
 
-  `Credits = Quantity × Days`
+- .NET SDK 10
+- Docker Desktop with Compose
+- Kubernetes `kubectl` and a local `kind` cluster for deployment
+- Jenkins with Windows agents, Docker, `kind`, and `kubectl` for the committed pipeline
 
-- A transaction must not exceed the available resource capacity.
-- Capacity must be restored when a transaction is cancelled.
+Package versions are centrally managed in [`Directory.Packages.props`](Directory.Packages.props). The main packages include CoreWCF 1.9.2, Google.Protobuf 3.37.0, Grpc.Net.Client 2.85.0, Grpc.Tools 2.86.0, and xUnit 2.9.3.
 
-## 3. Architecture
+## Runtime secrets
 
-| Component  | Responsibility                          |
-| ---------- | --------------------------------------- |
-| ServiceA   | REST API, JWT, SOAP, WebSocket          |
-| ServiceB   | Resource capacity management            |
-| gRPC       | Internal communication between services |
-| Docker     | Containerization                        |
-| Kubernetes | Deployment and orchestration            |
-| Jenkins    | Build, test, and deployment pipeline    |
-| xUnit      | Automated testing                       |
-
-## 4. Technologies
-
-- C# / .NET 10
-- ASP.NET Core
-- REST API
-- gRPC / Protocol Buffers
-- SOAP 1.1 / WSDL
-- WebSockets
-- JWT Authentication
-- Docker
-- Kubernetes (kind)
-- Jenkins
-- xUnit
-
-## 5. Project Structure
-
-```text
-SCM-4223/
-├── ServiceA/
-│   ├── Auth/
-│   ├── Models/
-│   ├── Protos/
-│   ├── Services/
-│   ├── Soap/
-│   └── Dockerfile
-├── ServiceB/
-│   ├── Protos/
-│   ├── Services/
-│   └── Dockerfile
-├── SCM-4223.Tests/
-├── Directory.Packages.props
-├── compose.yaml
-├── k8s.yaml
-├── soap-fault-request.xml
-└── .gitignore
-```
-
-## 6. Configuration and Security
-
-The application uses environment variables for sensitive configuration.
-
-Required configuration includes:
-
-- `Jwt__Secret`
-- `Jwt__Issuer`
-- `Jwt__Audience`
-- `Admin__Username`
-- `Admin__Password`
-- `User__Username`
-- `User__Password`
-
-Do not commit real credentials, JWT secrets, or `.env` files.
-
-Kubernetes credentials are supplied through the `scm-4223-secrets` Secret.
-
-## 7. Running the Tests
-
-From the project root:
+Provide secrets through the process environment; do not commit them. `Jwt__Secret` must be a base64-encoded key with sufficient entropy. Example PowerShell setup for a local session:
 
 ```powershell
-dotnet restore SCM-4223.Tests/SCM-4223.Tests.csproj
-dotnet test SCM-4223.Tests/SCM-4223.Tests.csproj
+$env:Jwt__Secret = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:Jwt__Issuer = 'SCM-4223'
+$env:Jwt__Audience = 'SCM-4223-Clients'
+$env:Admin__Username = 'admin'
+$env:Admin__Password = 'replace-with-a-local-dummy-password'
+$env:User__Username = 'user'
+$env:User__Password = 'replace-with-a-local-dummy-password'
+$env:CapacityService__Address = 'http://localhost:5228'
 ```
 
-## 8. Docker
+For Kubernetes, create the `scm-4223-secrets` Secret with keys `jwt-secret`, `admin-password`, and `user-password` before applying the manifest. Use dummy credentials for local coursework and do not put secret values in shell history or logs.
 
-Build the images from the project root:
+## Run locally
+
+Start ServiceB in one terminal, then ServiceA in another. Set the shared authentication variables above in both shells; ServiceA also needs `CapacityService__Address`.
 
 ```powershell
-docker build -t scm-4223-serviceb:v1.2 -f ServiceB/Dockerfile .
-docker build -t scm-4223-servicea:v1.2 -f ServiceA/Dockerfile .
+dotnet run --project ServiceB/ServiceB.csproj --urls http://localhost:5228
+dotnet run --project ServiceA/ServiceA.csproj --urls http://localhost:5126
 ```
 
-Docker Compose configuration is available in `compose.yaml`. Set the required environment variables before starting the containers.
+OpenAPI is served at `http://localhost:5126/openapi/v1.json`. SOAP WSDL is at `http://localhost:5126/AvailabilityService.svc?wsdl`. SOAP and gRPC are intended for isolated local use; do not expose them publicly.
 
-## 9. Kubernetes Deployment
+### REST examples
 
-The Kubernetes manifests are available in `k8s.yaml`.
-
-The application uses:
-
-- Namespace: `scm-4223`
-- ServiceA port: `5126`
-- ServiceB gRPC port: `5228`
-- Internal ServiceB address: `http://serviceb:5228`
-
-Apply the manifests:
+Get a token from `/auth/token` with a configured account, then send it as a Bearer token:
 
 ```powershell
+$tokenResponse = Invoke-RestMethod http://localhost:5126/auth/token -Method Post -ContentType 'application/json' -Body '{"username":"user","password":"replace-with-a-local-dummy-password"}'
+$headers = @{ Authorization = "Bearer $($tokenResponse.accessToken)" }
+Invoke-RestMethod http://localhost:5126/transactions -Method Post -Headers $headers -ContentType 'application/json' -Body '{"resourceId":"4223-R1","quantity":2,"days":3}'
+Invoke-RestMethod http://localhost:5126/transactions -Headers $headers
+```
+
+The create example reserves 6 credits. GET by ID and creation are available to authenticated users; PUT, DELETE, and `/admin/reset` require an Admin token. See [`ServiceA/ServiceA.http`](ServiceA/ServiceA.http) for additional requests.
+
+### SOAP examples
+
+With ServiceA and ServiceB running, submit the valid request in [`soap-valid-request.xml`](soap-valid-request.xml) or invalid-resource request in [`soap-fault-request.xml`](soap-fault-request.xml) to `http://localhost:5126/AvailabilityService.svc` with `Content-Type: text/xml; charset=utf-8` and `SOAPAction: "http://tempuri.org/IAvailabilitySoapService/GetAvailability"`. The invalid request should return a SOAP Fault envelope. Verify the response body, not only its HTTP status.
+
+### WebSocket
+
+Connect to `ws://localhost:5126/ws` with an Authorization Bearer JWT header, then send `{"type":"subscribe","resourceId":"4223-R2"}`. The server acknowledges a valid subscription and sends transaction events after successful REST create, update, and cancel operations while that connection remains open. Events include `transactionId`, `resourceId`, `eventType`, and `remainingCapacity`.
+
+## Docker Compose
+
+Set `JWT_SECRET`, `ADMIN_PASSWORD`, and `USER_PASSWORD` in the environment, then run:
+
+```powershell
+docker compose up --build
+```
+
+ServiceA is bound to host loopback at port 5126. ServiceB's gRPC port remains on the Compose network and is not published on the host.
+
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/compose-smoke.ps1` to build and start an isolated Compose project with temporary dummy credentials, verify a REST reservation changes ServiceB capacity through gRPC, inspect runtime logs, and stop only the containers it started. It uses a dedicated Compose project/network and refuses to touch matching containers if they already exist.
+
+## Tests and verification
+
+Run the complete committed automated suite and both service builds:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1
+```
+
+`verify.ps1` also starts isolated local instances and checks authenticated REST, role restrictions, missing/invalid/expired/signature/issuer/audience JWT rejection, OpenAPI availability, SOAP success and the SOAP Fault body, capacity rollback, gRPC outage behavior, and WebSocket create/update/cancel events for multiple subscribers on persistent connections. It uses temporary dummy credentials and removes its temporary service logs on exit.
+
+Or run only xUnit:
+
+```powershell
+dotnet test SCM-4223.Tests/SCM-4223.Tests.csproj -c Release
+```
+
+The xUnit suite covers credit calculation and ServiceB reservation, adjustment, release, duplicate reservation/release, insufficient capacity, and unchanged capacity after rejected operations. The integration smoke script covers REST/JWT roles, SOAP wire responses, and WebSocket notifications against real local service processes.
+
+See [`evidence/verification.md`](evidence/verification.md) for the latest local verification results and checks that still need an external environment.
+
+## Kubernetes and kind
+
+Create namespace and Secret, then build and load the image tags expected by [`k8s.yaml`](k8s.yaml):
+
+```powershell
+kubectl create namespace scm-4223 --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic scm-4223-secrets -n scm-4223 --from-literal=jwt-secret="$env:Jwt__Secret" --from-literal=admin-password="$env:Admin__Password" --from-literal=user-password="$env:User__Password"
+docker build -t scm-4223-serviceb:v1.4 -f ServiceB/Dockerfile .
+docker build -t scm-4223-servicea:v1.4 -f ServiceA/Dockerfile .
+kind load docker-image scm-4223-serviceb:v1.4 scm-4223-servicea:v1.4 --name scm-4223
 kubectl apply -f k8s.yaml
+kubectl rollout status deployment/serviceb -n scm-4223
+kubectl rollout status deployment/servicea -n scm-4223
 ```
 
-Check deployment status:
+The Kubernetes Services are cluster-internal. ServiceA has HTTP liveness and gRPC-backed readiness probes; ServiceB has TCP liveness/readiness probes. Use `kubectl port-forward` for local API/SOAP testing. The gRPC address from ServiceA to ServiceB is `http://serviceb:5228`. After deployment, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/kubernetes-smoke.ps1`. It uses the existing Kubernetes Secret in memory and refuses mutations unless there are no current transactions and R1 is at initial capacity. For repeat deployments, update images with the Jenkins pipeline or `kubectl set image` and verify rollout status.
 
-```powershell
-kubectl get deployments,pods,services -n scm-4223
-```
+## Jenkins pipeline
 
-## 10. API Endpoints
+The root [`Jenkinsfile`](Jenkinsfile) explicitly checks out `scm`, restores and builds both services, runs xUnit and local integration/Compose smoke checks, builds version-tagged images, loads and deploys them to the existing `scm-4223` kind cluster, waits for both rollouts, and runs the Kubernetes smoke suite. Each critical command fails the pipeline on a nonzero exit code. TRX output is archived when present.
 
-| Method    | Endpoint                        | Description                         |
-| --------- | ------------------------------- | ----------------------------------- |
-| POST      | `/auth/token`                   | Generate JWT                        |
-| GET       | `/transactions`                 | List transactions                   |
-| GET       | `/transactions/{id}`            | Get transaction                     |
-| POST      | `/transactions`                 | Create transaction                  |
-| PUT       | `/transactions/{id}`            | Update transaction (Admin)          |
-| DELETE    | `/transactions/{id}`            | Cancel transaction (Admin)          |
-| GET       | `/availability/{resourceId}`    | Check resource availability         |
-| GET       | `/AvailabilityService.svc?wsdl` | SOAP WSDL                           |
-| WebSocket | `/ws`                           | Subscribe to resource notifications |
+For a private GitHub repository, create a Jenkins credential with read-only repository access, then in Jenkins choose **New Item → Pipeline → Pipeline script from SCM → Git**. Set Repository URL to `https://github.com/Omar-86/SCM-4223.git`, select that credential, set the branch specifier to the branch you intend to build (for example `*/main` if that is the repository's default branch), and set Script Path to `Jenkinsfile`. Save and run **Build Now**. The credential value must stay in Jenkins Credentials; do not put it in this repository. The Windows agent needs .NET SDK 10, Docker Desktop access, `kind`, `kubectl`, and a kubeconfig for the existing cluster and namespace. Jenkins must also be able to access the cluster's `scm-4223-secrets` Secret. The local Jenkins endpoint returned HTTP 403 without an authenticated session, so the job and SCM checkout have not been verified from Jenkins.
 
-Protected endpoints require a valid JWT token.
+## Latest local verification
 
-## 11. CI/CD
+On 2026-12-15, both current `v1.4` images built successfully from the workspace. Cold Docker SDK restores took 3.03 minutes for ServiceA and 2.27 minutes for ServiceB; both completed with zero warnings and errors. The delay was package download/restore time, not a DNS, TLS, NuGet source, or package-resolution failure. A Compose run using those images passed a real REST reservation through gRPC and was cleanly stopped. The same images were loaded into the existing kind cluster, the deployments were restarted, and both readiness/rollout checks and the Kubernetes REST, SOAP, WebSocket, and gRPC-backed availability smoke checks passed. See [`evidence/verification.md`](evidence/verification.md) for commands and exact results.
 
-The project uses Jenkins to automate:
+## Limitations and remaining actions
 
-1. Build both services.
-2. Run automated tests.
-3. Build Docker images.
-4. Load images into the local Kubernetes cluster.
-5. Update Kubernetes deployments.
-6. Verify deployment rollouts.
-
-The pipeline and its Git-based execution configuration should be maintained with the project repository.
-
-## 12. Repository
-
-GitHub: https://github.com/Omar-86/SCM-4223
+- Transactions and reservations are in-memory and intended for one replica per service.
+- Jenkins authentication, Pipeline-from-SCM checkout, and a real Jenkins run remain unverified; configure and run the job using the steps above.
+- Capture any screenshots and the Jenkins console log required for the assignment demonstration. Do not commit credentials or tokens in that evidence.
+- Jenkins deployment assumes the `scm-4223` kind cluster and Kubernetes Secret already exist on its agent.

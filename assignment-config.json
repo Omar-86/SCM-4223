@@ -1,0 +1,15 @@
+{
+  "assignmentNumber": 4223,
+  "project": "Equipment Rental / Rental Credits",
+  "resources": {
+    "4223-R1": 4243,
+    "4223-R2": 4248,
+    "4223-R3": 4253
+  },
+  "businessRule": {
+    "credits": "quantity * days",
+    "minimumDays": 1,
+    "maximumDays": 4,
+    "minimumQuantity": 1
+  }
+}

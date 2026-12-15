@@ -1,6 +1,33 @@
 @ServiceA_HostAddress = http://localhost:5126
+@token = REPLACE_WITH_JWT
 
-GET {{ServiceA_HostAddress}}/weatherforecast/
-Accept: application/json
+### Obtain a User token (set the matching environment credentials before startup)
+POST {{ServiceA_HostAddress}}/auth/token
+Content-Type: application/json
 
-###
+{
+  "username": "user",
+  "password": "REPLACE_WITH_USER_PASSWORD"
+}
+
+### Read availability
+GET {{ServiceA_HostAddress}}/availability/4223-R1
+Authorization: Bearer {{token}}
+
+### Create a rental transaction (2 units for 3 days = 6 credits)
+POST {{ServiceA_HostAddress}}/transactions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "resourceId": "4223-R1",
+  "quantity": 2,
+  "days": 3
+}
+
+### List transactions
+GET {{ServiceA_HostAddress}}/transactions
+Authorization: Bearer {{token}}
+
+### OpenAPI document
+GET {{ServiceA_HostAddress}}/openapi/v1.json

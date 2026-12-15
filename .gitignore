@@ -17,6 +17,13 @@ secrets/
 *.key
 *.pfx
 *.p12
+*.pem
+*.jks
+*.crt
+*.cer
+*.der
+*.p7b
+*.p7c
 
 # IDE
 .idea/

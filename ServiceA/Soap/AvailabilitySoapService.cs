@@ -1,4 +1,3 @@
-
 using CoreWCF;
 using Grpc.Core;
 using ServiceA.Services;
@@ -21,7 +20,12 @@ public class AvailabilitySoapService : IAvailabilitySoapService
             resourceId != "4223-R2" &&
             resourceId != "4223-R3")
         {
-            throw new FaultException("Invalid Resource ID.");
+            throw new FaultException<AvailabilitySoapFault>(
+                new AvailabilitySoapFault
+                {
+                    Message = "Invalid Resource ID."
+                },
+                "Invalid Resource ID.");
         }
 
         try
@@ -36,7 +40,12 @@ public class AvailabilitySoapService : IAvailabilitySoapService
         }
         catch (RpcException)
         {
-            throw new FaultException("Capacity Service is unavailable.");
+            throw new FaultException<AvailabilitySoapFault>(
+                new AvailabilitySoapFault
+                {
+                    Message = "Capacity Service is unavailable."
+                },
+                "Capacity Service is unavailable.");
         }
     }
 }

@@ -95,11 +95,25 @@ app.UseServiceModel(serviceBuilder =>
                 "/AvailabilityService.svc");
 });
 
-// OpenAPI
-if (app.Environment.IsDevelopment())
+// Keep the machine-readable API contract available in local and container runs.
+app.MapOpenApi();
+
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
+    .AllowAnonymous();
+
+app.MapGet("/health/ready", async (CapacityGrpcClient client) =>
 {
-    app.MapOpenApi();
-}
+    try
+    {
+        await client.GetAvailability("4223-R1");
+        return Results.Ok(new { status = "ready" });
+    }
+    catch (RpcException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+})
+.AllowAnonymous();
 
 // Token generation endpoint
 app.MapPost("/auth/token", (
@@ -139,6 +153,8 @@ app.MapPost("/auth/token", (
 
     return Results.Unauthorized();
 })
+.WithSummary("Create an access token")
+.WithDescription("Exchange a configured Admin or User account for a signed JWT. Send it as a Bearer token to protected endpoints.")
 .AllowAnonymous();
 
 // In-memory transaction storage
@@ -148,6 +164,7 @@ var nextId = 0;
 // GET all transactions
 app.MapGet("/transactions", () =>
     Results.Ok(transactions.Values))
+    .WithSummary("List rental transactions")
     .RequireAuthorization();
 
 // GET transaction by ID
@@ -158,6 +175,7 @@ app.MapGet("/transactions/{id:int}", IResult (int id) =>
 
     return Results.Ok(transaction);
 })
+ .WithSummary("Get a rental transaction")
 .RequireAuthorization();
 
 // POST transaction
@@ -167,8 +185,8 @@ app.MapPost("/transactions", async (
 {
     if (string.IsNullOrWhiteSpace(request.ResourceId) ||
         (request.ResourceId != "4223-R1" &&
-         request.ResourceId != "4223-R2" &&
-         request.ResourceId != "4223-R3"))
+        request.ResourceId != "4223-R2" &&
+        request.ResourceId != "4223-R3"))
         return Results.BadRequest("Invalid Resource ID.");
 
     if (request.Quantity <= 0)
@@ -222,6 +240,7 @@ app.MapPost("/transactions", async (
     return Results.Created(
         $"/transactions/{transaction.Id}", transaction);
 })
+ .WithSummary("Create a rental transaction and reserve credits")
 .RequireAuthorization();
 
 // PUT transaction: Admin only
@@ -274,6 +293,7 @@ app.MapPut("/transactions/{id:int}", async (
 
     return Results.Ok(transaction);
 })
+ .WithSummary("Update a rental transaction (Admin only)")
 .RequireAuthorization(policy => policy.RequireRole("Admin"));
 
 // DELETE transaction: Admin only
@@ -310,6 +330,7 @@ app.MapDelete("/transactions/{id:int}", async (
 
     return Results.NoContent();
 })
+ .WithSummary("Cancel a rental transaction and release credits (Admin only)")
 .RequireAuthorization(policy => policy.RequireRole("Admin"));
 
 // WebSocket endpoint: valid JWT required
@@ -332,6 +353,7 @@ app.MapGet("/ws", async (
         client,
         context.RequestAborted);
 })
+ .WithSummary("Subscribe to resource capacity events over WebSocket")
 .RequireAuthorization();
 
 // Availability endpoint
@@ -354,6 +376,7 @@ app.MapGet("/availability/{resourceId}", async (
         return Results.StatusCode(503);
     }
 })
+ .WithSummary("Read resource availability")
 .RequireAuthorization();
 
 // Admin Reset endpoint

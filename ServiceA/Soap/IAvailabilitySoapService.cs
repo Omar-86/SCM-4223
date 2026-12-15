@@ -1,4 +1,3 @@
-
 using CoreWCF;
 using System.Runtime.Serialization;
 
@@ -8,7 +7,15 @@ namespace ServiceA.Soap;
 public interface IAvailabilitySoapService
 {
     [OperationContract]
+    [FaultContract(typeof(AvailabilitySoapFault))]
     Task<AvailabilitySoapResponse> GetAvailability(string resourceId);
+}
+
+[DataContract]
+public class AvailabilitySoapFault
+{
+    [DataMember]
+    public string Message { get; set; } = string.Empty;
 }
 
 [DataContract]

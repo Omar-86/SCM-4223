@@ -1,24 +1,20 @@
 
 services:
   serviceb:
-    image: scm-4223-serviceb:v1.2
+    image: scm-4223-serviceb:v1.4
     build:
       context: .
       dockerfile: ServiceB/Dockerfile
-    container_name: scm-4223-serviceb
-    ports:
-      - "5228:5228"
 
   servicea:
-    image: scm-4223-servicea:v1.2
+    image: scm-4223-servicea:v1.4
     build:
       context: .
       dockerfile: ServiceA/Dockerfile
-    container_name: scm-4223-servicea
     depends_on:
       - serviceb
     ports:
-      - "5126:5126"
+      - "127.0.0.1:5126:5126"
     environment:
       CapacityService__Address: "http://serviceb:5228"
       Jwt__Secret: "${JWT_SECRET:?Set JWT_SECRET first}"
