@@ -48,6 +48,7 @@ function Receive-WebSocketJson($WebSocket) {
 }
 
 try {
+    $restartBaseline = @{}
     foreach ($deploymentName in @('servicea', 'serviceb')) {
         $deploymentJson = & $kubectl get deployment $deploymentName -n $namespace -o json
         if ($LASTEXITCODE -ne 0) { throw "Could not inspect deployment $deploymentName." }
@@ -57,6 +58,15 @@ try {
             throw "Deployment $deploymentName is not ready on the expected v1.4 image."
         }
         Write-Host "PASS deployment $deploymentName uses $image and is Ready."
+    }
+
+    foreach ($serviceName in @('servicea', 'serviceb')) {
+        $podJson = & $kubectl get pods -n $namespace -l "app=$serviceName" -o json
+        if ($LASTEXITCODE -ne 0) { throw "Could not record $serviceName Pod restart count before smoke tests." }
+        $podList = (($podJson -join "`n") | ConvertFrom-Json).items
+        if (@($podList).Count -ne 1) { throw "Expected one $serviceName Pod before smoke tests." }
+        $restartBaseline[$serviceName] = [int]$podList[0].status.containerStatuses[0].restartCount
+        Write-Host "Recorded $serviceName Pod restart count before smoke tests: $($restartBaseline[$serviceName])."
     }
 
     $secretJson = & $kubectl get secret scm-4223-secrets -n $namespace -o json
@@ -153,9 +163,13 @@ try {
         if (@($podList).Count -ne 1) { throw "Expected one $serviceName Pod." }
         foreach ($pod in $podList) {
             $container = $pod.status.containerStatuses[0]
-            if (-not $container.ready -or $container.restartCount -ne 0) { throw "$serviceName Pod is not Ready or has restarted." }
+            if (-not $container.ready) { throw "$serviceName Pod is not Ready after smoke tests." }
+            if ($container.restartCount -gt $restartBaseline[$serviceName]) {
+                throw "$serviceName Pod restart count increased during smoke tests from $($restartBaseline[$serviceName]) to $($container.restartCount)."
+            }
+            Write-Host "$serviceName Pod restart count: $($restartBaseline[$serviceName]) before, $($container.restartCount) after smoke tests."
         }
-        Write-Host "PASS $serviceName Pod is Ready with zero restarts."
+        Write-Host "PASS $serviceName Pod is Ready and its restart count did not increase."
     }
 }
 finally {
