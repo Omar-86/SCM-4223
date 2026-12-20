@@ -10,18 +10,6 @@
     }
   ],
   "paths": {
-    "/swagger": {
-      "get": {
-        "tags": [
-          "ServiceA"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/health/live": {
       "get": {
         "tags": [
@@ -54,11 +42,19 @@
         "summary": "Create an access token",
         "description": "Exchange a configured Admin or User account for a signed JWT. Send it as a Bearer token to protected endpoints.",
         "requestBody": {
-          "description": "Example request body: {\"username\":\"admin\",\"password\":\"\\u003Cdummy-password\\u003E\"}",
+          "description": "JSON request body.",
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LoginRequest"
+              },
+              "examples": {
+                "example": {
+                  "value": {
+                    "username": "admin",
+                    "password": "<dummy-password>"
+                  }
+                }
               }
             }
           },
@@ -152,11 +148,20 @@
         ],
         "summary": "Create a rental transaction and reserve credits",
         "requestBody": {
-          "description": "Example request body: {\"resourceId\":\"4223-R1\",\"quantity\":2,\"days\":3}",
+          "description": "JSON request body.",
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RentalTransaction"
+              },
+              "examples": {
+                "example": {
+                  "value": {
+                    "resourceId": "4223-R1",
+                    "quantity": 2,
+                    "days": 3
+                  }
+                }
               }
             }
           },
@@ -319,11 +324,20 @@
           }
         ],
         "requestBody": {
-          "description": "Example request body: {\"resourceId\":\"4223-R1\",\"quantity\":3,\"days\":3}",
+          "description": "JSON request body.",
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RentalTransaction"
+              },
+              "examples": {
+                "example": {
+                  "value": {
+                    "resourceId": "4223-R1",
+                    "quantity": 3,
+                    "days": 3
+                  }
+                }
               }
             }
           },
@@ -681,6 +695,11 @@
         }
       },
       "RentalTransaction": {
+        "required": [
+          "resourceId",
+          "quantity",
+          "days"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -689,12 +708,14 @@
               "integer",
               "string"
             ],
-            "format": "int32"
+            "format": "int32",
+            "readOnly": true
           },
           "resourceId": {
             "type": "string"
           },
           "quantity": {
+            "minimum": 1,
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -703,6 +724,8 @@
             "format": "int32"
           },
           "days": {
+            "maximum": 4,
+            "minimum": 1,
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -716,7 +739,8 @@
               "integer",
               "string"
             ],
-            "format": "int32"
+            "format": "int32",
+            "readOnly": true
           }
         }
       }
@@ -724,7 +748,7 @@
     "securitySchemes": {
       "Bearer": {
         "type": "http",
-        "description": "Enter a JWT access token from POST /auth/token.",
+        "description": "Enter only the JWT access token returned by POST /auth/token. Do not include the Bearer prefix.",
         "scheme": "bearer",
         "bearerFormat": "JWT"
       }

@@ -103,34 +103,13 @@ app.MapOpenApi();
 
 app.UseSwaggerUI(options =>
 {
-    options.RoutePrefix = "swagger-ui";
+    options.RoutePrefix = "swagger";
     options.SwaggerEndpoint("/openapi/v1.json", "SCM-4223 API v1");
+    options.DocumentTitle = "SCM-4223 API";
+    options.ConfigObject.PersistAuthorization = true;
+    options.ConfigObject.DeepLinking = true;
+    options.UseRequestInterceptor("(req) => { const authorized = window.ui && window.ui.authSelectors && window.ui.authSelectors.authorized(); const plainAuth = authorized && typeof authorized.toJS === 'function' ? authorized.toJS() : authorized; const bearer = plainAuth && (plainAuth.Bearer || (typeof authorized.get === 'function' && authorized.get('Bearer'))); if (bearer && bearer.value) { req.headers = req.headers || {}; req.headers.Authorization = 'Bearer ' + String(bearer.value).replace(/^Bearer\\s+/i, ''); } return req; }");
 });
-
-app.MapGet("/swagger", () => Results.Content("""
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SCM-4223 API</title>
-  <link rel="stylesheet" href="/swagger-ui/swagger-ui.css">
-</head>
-<body>
-  <div id="swagger-ui"></div>
-  <script src="/swagger-ui/swagger-ui-bundle.js"></script>
-  <script>
-    window.ui = SwaggerUIBundle({
-      url: '/openapi/v1.json',
-      dom_id: '#swagger-ui',
-      deepLinking: true,
-      persistAuthorization: true
-    });
-  </script>
-</body>
-</html>
-""", "text/html"))
-.AllowAnonymous();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
     .AllowAnonymous();

@@ -20,8 +20,10 @@ public sealed class BearerAndExamplesTransformer : IOpenApiDocumentTransformer
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
             BearerFormat = "JWT",
-            Description = "Enter a JWT access token from POST /auth/token."
+            Description = "Enter only the JWT access token returned by POST /auth/token. Do not include the Bearer prefix."
         };
+
+        ImproveRequestAndResponseSchemas(document);
 
         foreach (var (path, pathItem) in document.Paths)
         {
@@ -144,7 +146,51 @@ public sealed class BearerAndExamplesTransformer : IOpenApiDocumentTransformer
     {
         var node = JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(value));
         operation.RequestBody ??= new OpenApiRequestBody();
-        operation.RequestBody.Description = $"Example request body: {node?.ToJsonString()}";
+        operation.RequestBody.Description = "JSON request body.";
+
+        if (operation.RequestBody.Content is not null &&
+            operation.RequestBody.Content.TryGetValue("application/json", out var mediaType))
+        {
+            mediaType.Examples = new Dictionary<string, IOpenApiExample>
+            {
+                ["example"] = new OpenApiExample { Value = node }
+            };
+        }
+    }
+
+    private static void ImproveRequestAndResponseSchemas(OpenApiDocument document)
+    {
+        document.Components ??= new OpenApiComponents();
+        document.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
+
+        if (document.Components.Schemas.TryGetValue("RentalTransaction", out var schema) &&
+            schema is OpenApiSchema rentalSchema)
+        {
+            rentalSchema.Required = new HashSet<string>
+            {
+                "resourceId",
+                "quantity",
+                "days"
+            };
+
+            if (rentalSchema.Properties is not null)
+            {
+                if (rentalSchema.Properties.TryGetValue("id", out var idSchema) && idSchema is OpenApiSchema id)
+                    id.ReadOnly = true;
+
+                if (rentalSchema.Properties.TryGetValue("credits", out var creditsSchema) && creditsSchema is OpenApiSchema credits)
+                    credits.ReadOnly = true;
+
+                if (rentalSchema.Properties.TryGetValue("quantity", out var quantitySchema) && quantitySchema is OpenApiSchema quantity)
+                    quantity.Minimum = "1";
+
+                if (rentalSchema.Properties.TryGetValue("days", out var daysSchema) && daysSchema is OpenApiSchema days)
+                {
+                    days.Minimum = "1";
+                    days.Maximum = "4";
+                }
+            }
+        }
     }
 
     private static void SetResponses(
