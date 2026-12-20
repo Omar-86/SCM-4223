@@ -21,7 +21,7 @@ Credits equal `quantity × days`. Quantity must be positive and rental duration 
 - Kubernetes `kubectl` and a local `kind` cluster for deployment
 - Jenkins with Windows agents, Docker, `kind`, and `kubectl` for the committed pipeline
 
-Package versions are centrally managed in [`Directory.Packages.props`](Directory.Packages.props). The main packages include CoreWCF 1.9.2, Google.Protobuf 3.37.0, Grpc.Net.Client 2.85.0, Grpc.Tools 2.86.0, and xUnit 2.9.3.
+Package versions are centrally managed in [`Directory.Packages.props`](Directory.Packages.props). Main packages: CoreWCF.Http/CoreWCF.Primitives 1.9.2, Google.Protobuf 3.37.1, Grpc.Net.Client 2.85.0, Grpc.Tools 2.86.0, Grpc.AspNetCore 2.85.0, Microsoft.AspNetCore.OpenApi 10.0.16, Microsoft.AspNetCore.Authentication.JwtBearer 10.0.16, Microsoft.AspNetCore.WebUtilities 10.0.16, Microsoft.Bcl.Cryptography 10.0.16, Swashbuckle.AspNetCore.SwaggerUI 11.0.1, coverlet.collector 10.1.1, Microsoft.NET.Test.Sdk 18.13.0, xUnit 2.9.3, and xUnit runner visualstudio 4.0.2.
 
 ## Runtime secrets
 
@@ -49,7 +49,7 @@ dotnet run --project ServiceB/ServiceB.csproj --urls http://localhost:5228
 dotnet run --project ServiceA/ServiceA.csproj --urls http://localhost:5126
 ```
 
-OpenAPI is served at `http://localhost:5126/openapi/v1.json`. SOAP WSDL is at `http://localhost:5126/AvailabilityService.svc?wsdl`. SOAP and gRPC are intended for isolated local use; do not expose them publicly.
+OpenAPI is served at `http://localhost:5126/openapi/v1.json`. Swagger UI is at `http://localhost:5126/swagger` and reads that OpenAPI document. The verified export is [`docs/openapi.json`](docs/openapi.json). In Swagger UI, select **Authorize**, enter `Bearer <access-token>` or the token value without a second `Bearer` prefix, and execute protected API calls. SOAP WSDL is at `http://localhost:5126/AvailabilityService.svc?wsdl`; the repository copy is [`docs/AvailabilityService.wsdl`](docs/AvailabilityService.wsdl). SOAP and gRPC are intended for isolated local use; do not expose them publicly.
 
 ### REST examples
 
@@ -71,6 +71,33 @@ With ServiceA and ServiceB running, submit the valid request in [`soap-valid-req
 ### WebSocket
 
 Connect to `ws://localhost:5126/ws` with an Authorization Bearer JWT header, then send `{"type":"subscribe","resourceId":"4223-R2"}`. The server acknowledges a valid subscription and sends transaction events after successful REST create, update, and cancel operations while that connection remains open. Events include `transactionId`, `resourceId`, `eventType`, and `remainingCapacity`.
+
+For a persistent demo client, run one terminal:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ws-client.ps1 -Token '<dummy-session-token>' -ResourceId '4223-R1'
+```
+
+Run REST create, update, and cancel operations in another terminal using the same Admin/User token. The client stays on the same WebSocket connection, prints the subscription acknowledgement and UTC-timestamped events, and warns about validation errors. `-BaseUrl` defaults to `http://localhost:5126`.
+
+## Sources of external code and AI assistance
+
+- NuGet dependencies and exact versions are listed centrally in [`Directory.Packages.props`](Directory.Packages.props) and in the prerequisite section above. These include Microsoft ASP.NET Core/OpenAPI and JWT packages, CoreWCF, Google Protobuf/gRPC, Grpc.AspNetCore, Swashbuckle Swagger UI, and xUnit/coverage packages.
+- Official Microsoft ASP.NET Core documentation and samples were used for minimal APIs, OpenAPI document/operation transformers, JWT bearer authentication, WebSockets, Docker, and health probes.
+- Official Microsoft CoreWCF documentation and service metadata examples were used for SOAP 1.1 metadata and `AvailabilityService.svc`.
+- Official Microsoft gRPC for .NET documentation was used for ASP.NET Core gRPC services, clients, and the gRPC project file setup.
+- GitHub Copilot and other AI coding assistants were used to help write parts of the implementation, tests, scripts, and documentation. The repository owner reviewed and ran the resulting code and evidence before submission.
+
+## Evidence index
+
+| Evidence | Assignment purpose |
+| --- | --- |
+| [`evidence/logs/`](evidence/logs/) | Labelled command/build/integration/deployment/API/security evidence logs |
+| [`evidence/verification.md`](evidence/verification.md) | Verification summary and assignment-task-to-evidence mapping |
+| [`docs/openapi.json`](docs/openapi.json) | Verified OpenAPI export |
+| [`docs/AvailabilityService.wsdl`](docs/AvailabilityService.wsdl) | Live SOAP 1.1 WSDL export |
+| [`evidence/screenshots/`](evidence/screenshots/) | Manual deployment/API/pipeline screenshots |
+| [`evidence/logs/10-jenkins-console.log`](evidence/logs/10-jenkins-console.log) | Owner-provided Jenkins Console Output; no fake entry is created here |
 
 ## Docker Compose
 
@@ -125,7 +152,7 @@ The Kubernetes Services are cluster-internal. ServiceA has HTTP liveness and gRP
 
 The root [`Jenkinsfile`](Jenkinsfile) explicitly checks out `scm`, restores and builds both services, runs xUnit and local integration/Compose smoke checks, builds version-tagged images, loads and deploys them to the existing `scm-4223` kind cluster, waits for both rollouts, and runs the Kubernetes smoke suite. Each critical command fails the pipeline on a nonzero exit code. TRX output is archived when present.
 
-For a private GitHub repository, create a Jenkins credential with read-only repository access, then in Jenkins choose **New Item → Pipeline → Pipeline script from SCM → Git**. Set Repository URL to `https://github.com/Omar-86/SCM-4223.git`, select that credential, set the branch specifier to the branch you intend to build (for example `*/main` if that is the repository's default branch), and set Script Path to `Jenkinsfile`. Save and run **Build Now**. The credential value must stay in Jenkins Credentials; do not put it in this repository. The Windows agent needs .NET SDK 10, Docker Desktop access, `kind`, `kubectl`, and a kubeconfig for the existing cluster and namespace. Jenkins must also be able to access the cluster's `scm-4223-secrets` Secret. The local Jenkins endpoint returned HTTP 403 without an authenticated session, so the job and SCM checkout have not been verified from Jenkins.
+For a private GitHub repository, create a Jenkins credential with read-only repository access, then in Jenkins choose **New Item → Pipeline → Pipeline script from SCM → Git**. Set Repository URL to `https://github.com/Omar-86/SCM-4223.git`, select that credential, set the branch specifier to the branch you intend to build (for example `*/main` if that is the repository's default branch), and set Script Path to `Jenkinsfile`. Save and run **Build Now**. The credential value must stay in Jenkins Credentials; do not put it in this repository. The Windows agent needs .NET SDK 10, Docker Desktop access, `kind`, `kubectl`, and a kubeconfig for the existing cluster and namespace. Jenkins must also be able to access the cluster's `scm-4223-secrets` Secret. The owner has successfully run this Pipeline-from-SCM job; keep `Jenkinsfile` in SCM and treat the `Console Output` plus `evidence/logs/10-jenkins-console.log` as the build record. The Deploy to kind stage loads `v1.4`, restarts both Deployments to force fresh Pods for the unchanged tag, and waits for both rollouts.
 
 ## Latest local verification
 
@@ -134,6 +161,6 @@ On 2026-12-15, both current `v1.4` images built successfully from the workspace.
 ## Limitations and remaining actions
 
 - Transactions and reservations are in-memory and intended for one replica per service.
-- Jenkins authentication, Pipeline-from-SCM checkout, and a real Jenkins run remain unverified; configure and run the job using the steps above.
-- Capture any screenshots and the Jenkins console log required for the assignment demonstration. Do not commit credentials or tokens in that evidence.
+- Capture screenshots and add the real owner Jenkins console text to `evidence/logs/10-jenkins-console.log`; do not commit credentials or tokens in that evidence.
+- Re-run the Jenkins job after the final push and record the resulting commit hash in the verification record.
 - Jenkins deployment assumes the `scm-4223` kind cluster and Kubernetes Secret already exist on its agent.
