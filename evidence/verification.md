@@ -1,15 +1,31 @@
 # Verification record
 
-Date: 2026-12-15
+Date: 2026-12-20
+Commit: 58362a7af75fcea517ffcbc646a2c794bfbb3dbb
+
+## Assignment evidence mapping
+
+| Assignment task | Evidence |
+| --- | --- |
+| 1a-1b REST/JWT/role behavior | `02-integration-smoke.log` |
+| 1c Swagger/OpenAPI UI and examples | `11-openapi-swagger-check.log`, `docs/openapi.json`, `ServiceA/OpenApi/BearerAndExamplesTransformer.cs` |
+| 2 SOAP 1.1 and WSDL | `02-integration-smoke.log`, `docs/AvailabilityService.wsdl` |
+| 3 gRPC and capacity | `02-integration-smoke.log`, `CapacityServiceTests.cs` |
+| 4 WebSocket events | `02-integration-smoke.log`, `scripts/ws-client.ps1` |
+| 5 Docker and Compose | `03-docker-images.log`, `04-compose-smoke.log` |
+| 6 Kubernetes | `05-k8s-deploy.log`, `06-k8s-rolling-update.log`, `07-k8s-smoke.log` |
+| 7a Jenkins pipeline | `Jenkinsfile` |
+| 7b Jenkins build record | Owner-provided `10-jenkins-console.log` when supplied |
+
 
 ## Current source and dependency checks
 
-- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1`: PASS end to end after the Docker package cache was warm. Local builds, seven xUnit tests, local process integration, Docker image builds, and Compose smoke all completed successfully.
-- ServiceA and ServiceB Release builds: PASS, zero warnings and errors.
-- xUnit: PASS, 7 passed, 0 failed, 0 skipped.
+- `dotnet build ServiceA/ServiceA.csproj -c Release`: PASS, zero warnings and errors.
+- `dotnet build ServiceB/ServiceB.csproj -c Release`: PASS, zero warnings and errors.
+- `dotnet test SCM-4223.Tests/SCM-4223.Tests.csproj -c Release --no-restore`: PASS, 10 passed, 0 failed, 0 skipped in the latest recorded run.
 - Integration smoke: PASS for REST, JWT validation/roles, SOAP request and real SOAP Fault, multiple WebSocket subscribers and event lifecycle, capacity behavior, and ServiceB outage consistency.
 - `dotnet list SCM-4223.Tests/SCM-4223.Tests.csproj package --vulnerable --include-transitive`: PASS, no vulnerable packages reported by NuGet.
-- Central transitive pins resolve `Microsoft.AspNetCore.WebUtilities 2.3.14` and `Microsoft.Bcl.Cryptography 10.0.16`.
+- Central dependency versions are listed in `Directory.Packages.props` and README; they include the latest stable .NET 10-compatible packages selected for this assignment.
 - Secret scan and `git diff --check`: PASS; no credentials or private keys found, and no whitespace errors.
 
 ## Docker restore diagnosis and image builds
@@ -34,22 +50,31 @@ Command: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/compose-sm
 
 ## Existing kind cluster
 
-Before loading/restarting, the live cluster was inspected: zero transactions, R1 4243, R2 4248, R3 4253. The existing `scm-4223` cluster and namespace were preserved.
+The kind cluster is reachable. The namespace and resources were created during evidence capture, but the local image state is the unresolved blocker: Pods remained `ErrImageNeverPull` for both Services in the recorded Kubernetes logs. `07-k8s-smoke.log` must not be treated as a passing Kubernetes smoke until a successful rerun is stored.
 
-Commands:
+Recorded commands and state:
 
-- `kind load docker-image scm-4223-servicea:v1.4 scm-4223-serviceb:v1.4 --name scm-4223` — PASS.
-- `kubectl apply -f k8s.yaml` — PASS; resources were already configured with the same image tags.
-- `kubectl rollout restart deployment/servicea deployment/serviceb -n scm-4223` and both `kubectl rollout status` checks — PASS. Restart was necessary because reusing the immutable `v1.4` tag does not itself change the Deployment template.
-- Final Deployments: ServiceA and ServiceB each `1/1` ready, `1` updated replica, image tags `scm-4223-servicea:v1.4` and `scm-4223-serviceb:v1.4`.
-- After the final full verification rebuilt the `v1.4` tags, both images were loaded into kind again and both Deployments restarted. Final Pods were Running, Ready, zero restarts. Runtime image config IDs were ServiceA `sha256:212d19f147c4949dd993c906945fcf820ba4d2844d35653a1ce3b11ffcde8a2c` and ServiceB `sha256:1696635e7fdbf432b6b8e1cba33bd86612190a5c104f87ec520814c1d379abc3`, matching the final image build outputs loaded into kind.
-- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/kubernetes-smoke.ps1` — PASS: Admin/User authentication, gRPC-backed availability, authenticated WebSocket subscription and event delivery, REST create/cancel, SOAP availability reflecting the reservation, and cleanup to zero transactions and initial R1 capacity.
+- `kind load docker-image scm-4223-servicea:v1.4 scm-4223-serviceb:v1.4 --name scm-4223` — image loading was attempted.
+- `kubectl apply -f k8s.yaml` — namespace, Secret, Deployments, and Services were created during evidence capture.
+- `kubectl rollout status ...` — BLOCKED by `ErrImageNeverPull` for both Pods.
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/kubernetes-smoke.ps1` — not passed until the cluster returns Ready Pods.
 
 ## Jenkins
 
 - Jenkinsfile review: PASS after adding an explicit `checkout scm` stage, timestamps, and a post-rollout Kubernetes smoke stage. The pipeline has sequential restore/build, tests, local integration, Compose, image build, kind deployment/rollout, and Kubernetes smoke stages; failing `bat` commands fail their stage.
-- Jenkins execution, Git checkout, and private SCM authentication: NOT VERIFIED. The local Jenkins endpoint returned HTTP 403 without an authenticated session. No credentials were guessed, exposed, or bypassed. Configure the authenticated Pipeline-from-SCM job as described in README, then run it and retain its console output.
+- Jenkins execution and private SCM authentication are owner-verified. The source pipeline also now restarts both Deployments after loading the unchanged `v1.4` tag. Preserve the real Jenkins Console Output and screenshots as manual evidence; do not commit credentials or tokens.
 
 ## Submission evidence still needed
 
-Capture any screenshots and Jenkins console output required by the course from the authenticated job/demo. Do not include tokens, passwords, or Kubernetes Secret values.
+## Unavailable or blocked evidence
+
+- `08-soap-valid-and-fault.log` could not be rerun through the final shell state; the real SOAP success and Fault assertions are present in `02-integration-smoke.log`, but the full-envelope log remains manual evidence.
+- `09-websocket-demo.log` was not generated; `scripts/ws-client.ps1` exists and the integration smoke demonstrated real create/update/cancel events on persistent WebSockets.
+- The Kubernetes Pods remain blocked by `ErrImageNeverPull` in the local kind environment, so `07-k8s-smoke.log` was not produced successfully and the live Kubernetes smoke must be rerun after correcting node image visibility.
+- Jenkins `10-jenkins-console.log` was not present and was not created.
+
+## Manual evidence still needed
+
+- Add the owner-provided Jenkins console text to `evidence/logs/10-jenkins-console.log` using **View as plain text** and the Jenkins job/build name/number in a header.
+- Add Jenkins and Kubernetes/API screenshots to `evidence/screenshots/`.
+- Re-run Jenkins after the final push and record the build commit hash that the owner verifies.
