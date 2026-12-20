@@ -1,15 +1,14 @@
-param(
+﻿param(
     [string]$BaseUrl = 'http://localhost:5126',
     [Parameter(Mandatory = $true)][string]$Token,
     [ValidateSet('4223-R1', '4223-R2', '4223-R3')][string]$ResourceId = '4223-R1'
 )
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Net.WebSockets
 
 $baseUri = [Uri]$BaseUrl
 $scheme = if ($baseUri.Scheme -eq 'https') { 'wss' } else { 'ws' }
-$uri = [Uri]"$scheme://$($baseUri.Authority)/ws"
+$uri = [Uri]"${scheme}://$($baseUri.Authority)/ws"
 
 $socket = [System.Net.WebSockets.ClientWebSocket]::new()
 try {
@@ -62,3 +61,4 @@ finally {
     }
     $socket.Dispose()
 }
+

@@ -1,0 +1,8 @@
+=== 09 WebSocket demo | 2026-12-20 17:59:45Z | b2b33f1bd4bac44f84b942c76c35ab15378e5973
+--- ws-client.ps1 output (one open connection) while REST create, update and cancel ran
+System.Threading.Tasks.VoidTaskResult
+[2026-12-20T17:59:45.4282831Z] Connected ws://localhost:5126/ws subscribed=4223-R1
+[2026-12-20T17:59:45.4896114Z] {"type":"subscribed","resourceId":"4223-R1","message":"Subscription successful."}
+[2026-12-20T17:59:51.7652334Z] {"type":"transaction_event","transactionId":1,"resourceId":"4223-R1","eventType":"created","remainingCapacity":4237}
+[2026-12-20T17:59:53.8907840Z] {"type":"transaction_event","transactionId":1,"resourceId":"4223-R1","eventType":"updated","remainingCapacity":4234}
+[2026-12-20T17:59:55.9777119Z] {"type":"transaction_event","transactionId":1,"resourceId":"4223-R1","eventType":"cancelled","remainingCapacity":4243}
