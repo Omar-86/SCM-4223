@@ -58,6 +58,7 @@ pipeline {
                 bat 'kind load docker-image scm-4223-servicea:%IMAGE_TAG% scm-4223-serviceb:%IMAGE_TAG% --name scm-4223'
                 bat 'kubectl set image deployment/servicea servicea=scm-4223-servicea:%IMAGE_TAG% -n scm-4223'
                 bat 'kubectl set image deployment/serviceb serviceb=scm-4223-serviceb:%IMAGE_TAG% -n scm-4223'
+                bat 'kubectl rollout restart deployment/servicea deployment/serviceb -n scm-4223'
                 bat 'kubectl rollout status deployment/servicea -n scm-4223 --timeout=180s'
                 bat 'kubectl rollout status deployment/serviceb -n scm-4223 --timeout=180s'
                 bat 'kubectl get deployments,pods,services -n scm-4223'
