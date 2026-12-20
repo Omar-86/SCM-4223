@@ -1,0 +1,48 @@
+=== 08 SOAP valid and fault | 2026-12-20 18:13:48Z | 6b3bc9c682e2c51cdac97b2b8f5253d390f9e6a3
+--- REST create: 2 x 3 days = 6 credits (R1 goes from 4243 to 4237)
+HTTP/1.1 201 Created
+Content-Type: application/json; charset=utf-8
+Date: Sun, 20 Dec 2026 18:13:48 GMT
+Server: Kestrel
+Location: /transactions/1
+Transfer-Encoding: chunked
+
+{"id":1,"resourceId":"4223-R1","quantity":2,"days":3,"credits":6}
+--- SOAP request (valid resource)
+<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Header />
+  <soap:Body>
+    <GetAvailability xmlns="http://tempuri.org/">
+      <resourceId>4223-R1</resourceId>
+    </GetAvailability>
+  </soap:Body>
+</soap:Envelope>
+--- SOAP response (valid resource)
+HTTP/1.1 200 OK
+Content-Length: 419
+Connection: keep-alive
+Content-Type: text/xml; charset=utf-8
+Date: Sun, 20 Dec 2026 18:13:48 GMT
+Server: Kestrel
+
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><GetAvailabilityResponse xmlns="http://tempuri.org/"><GetAvailabilityResult xmlns:a="http://schemas.datacontract.org/2004/07/ServiceA.Soap" xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><a:RemainingCapacity>4237</a:RemainingCapacity><a:ResourceId>4223-R1</a:ResourceId></GetAvailabilityResult></GetAvailabilityResponse></s:Body></s:Envelope>
+--- SOAP request (invalid resource)
+<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Header/>
+  <soap:Body>
+    <GetAvailability xmlns="http://tempuri.org/">
+      <resourceId>INVALID-R9</resourceId>
+    </GetAvailability>
+  </soap:Body>
+</soap:Envelope>
+--- SOAP response (invalid resource)
+HTTP/1.1 500 Internal Server Error
+Content-Length: 408
+Connection: keep-alive
+Content-Type: text/xml; charset=utf-8
+Date: Sun, 20 Dec 2026 18:13:48 GMT
+Server: Kestrel
+
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>Invalid Resource ID.</faultstring><detail><AvailabilitySoapFault xmlns="http://schemas.datacontract.org/2004/07/ServiceA.Soap" xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><Message>Invalid Resource ID.</Message></AvailabilitySoapFault></detail></s:Fault></s:Body></s:Envelope>

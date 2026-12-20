@@ -1,0 +1,20 @@
+=== 07 k8s smoke | 2026-12-20 19:21:39Z | 58362a7af75fcea517ffcbc646a2c794bfbb3dbb
+PASS deployment servicea uses scm-4223-servicea:v1.4 and is Ready.
+PASS deployment serviceb uses scm-4223-serviceb:v1.4 and is Ready.
+Recorded servicea Pod restart count before smoke tests: 0.
+Recorded serviceb Pod restart count before smoke tests: 0.
+PASS deployed readiness probe reports ready.
+PASS Deployed Admin login (HTTP 200)
+PASS Deployed User login (HTTP 200)
+PASS Deployed transaction list (HTTP 200)
+PASS Deployed gRPC availability read (HTTP 200)
+PASS deployed authenticated WebSocket subscription.
+PASS Deployed REST create through gRPC (HTTP 201)
+PASS deployed SOAP availability reflects REST reservation.
+PASS Deployed Admin cancellation (HTTP 204)
+PASS Deployed post-test transaction list (HTTP 200)
+PASS deployed test restored zero transactions and initial R1 capacity.
+servicea Pod restart count: 0 before, 0 after smoke tests.
+PASS servicea Pod is Ready and its restart count did not increase.
+serviceb Pod restart count: 0 before, 0 after smoke tests.
+PASS serviceb Pod is Ready and its restart count did not increase.

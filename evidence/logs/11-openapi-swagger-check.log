@@ -2,7 +2,6 @@ title: OpenAPI and Swagger Check
 UTC date/time: 2026-12-20T16:50:00Z
 git commit hash: 58362a7af75fcea517ffcbc646a2c794bfbb3dbb
 exact command: curl.exe http://127.0.0.1:5126/openapi/v1.json -o docs/openapi.json; curl.exe http://127.0.0.1:5126/swagger -o NUL -w HTTP status; curl.exe http://127.0.0.1:5126/swagger-ui/index.html -o NUL -w HTTP status
-
 WSDL bytes=3568
 Swagger HTTP 200, SwaggerUI HTTP 200
 OpenAPI bytes=18440, bearer=True, bearerScheme=bearer, paths=9, operations=12
