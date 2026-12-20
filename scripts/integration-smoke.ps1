@@ -148,6 +148,25 @@ try {
     $reset = Invoke-Api POST '/admin/reset' $adminToken
     Assert-Status $reset 200 'Admin reset'
 
+    $daysOne = Invoke-Api POST '/transactions' $userToken @{ resourceId = '4223-R1'; quantity = 1; days = 1 }
+    Assert-Status $daysOne 201 'Days=1 boundary accepted'
+    $daysOneTransaction = $daysOne.Body | ConvertFrom-Json
+    Assert-Status (Invoke-Api DELETE "/transactions/$($daysOneTransaction.id)" $adminToken) 204 'Days=1 boundary transaction cancelled'
+
+    $daysFour = Invoke-Api POST '/transactions' $userToken @{ resourceId = '4223-R1'; quantity = 1; days = 4 }
+    Assert-Status $daysFour 201 'Days=4 boundary accepted'
+    $daysFourTransaction = $daysFour.Body | ConvertFrom-Json
+    Assert-Status (Invoke-Api DELETE "/transactions/$($daysFourTransaction.id)" $adminToken) 204 'Days=4 boundary transaction cancelled'
+
+    $exactCapacity = Invoke-Api POST '/transactions' $userToken @{ resourceId = '4223-R1'; quantity = 4243; days = 1 }
+    Assert-Status $exactCapacity 201 'Exact R1 capacity accepted'
+    $exactTransaction = $exactCapacity.Body | ConvertFrom-Json
+    $exactAvailability = Invoke-Api GET '/availability/4223-R1' $userToken
+    if (($exactAvailability.Body | ConvertFrom-Json).remainingCapacity -ne 0) { throw 'Exact-capacity reservation did not consume all R1 credits.' }
+    Assert-Status (Invoke-Api DELETE "/transactions/$($exactTransaction.id)" $adminToken) 204 'Exact-capacity transaction cancelled'
+    $restoredAvailability = Invoke-Api GET '/availability/4223-R1' $userToken
+    if (($restoredAvailability.Body | ConvertFrom-Json).remainingCapacity -ne 4243) { throw 'Exact-capacity cleanup did not restore R1.' }
+
     $socket = [System.Net.WebSockets.ClientWebSocket]::new()
     $socket.Options.SetRequestHeader('Authorization', "Bearer $userToken")
     $socket.ConnectAsync([Uri]"ws://127.0.0.1:$serviceAPort/ws", [Threading.CancellationToken]::None).GetAwaiter().GetResult() | Out-Null
@@ -182,6 +201,12 @@ try {
     $updatedEvent2 = Receive-WebSocketJson $socket2
     if ($updatedEvent.eventType -ne 'updated' -or $updatedEvent.remainingCapacity -ne 4234 -or $updatedEvent2.eventType -ne 'updated' -or $updatedEvent2.remainingCapacity -ne 4234) { throw 'Update WebSocket event was incorrect.' }
 
+    $putBeforeCapacity = Invoke-Api GET '/availability/4223-R1' $userToken
+    $putBeforeRemaining = ($putBeforeCapacity.Body | ConvertFrom-Json).remainingCapacity
+    Assert-Status (Invoke-Api PUT "/transactions/$($transaction.id)" $adminToken @{ resourceId = '4223-R1'; quantity = 1; days = 5 }) 400 'PUT days=5 rejected'
+    $putAfterCapacity = Invoke-Api GET '/availability/4223-R1' $userToken
+    if (($putAfterCapacity.Body | ConvertFrom-Json).remainingCapacity -ne $putBeforeRemaining) { throw 'Rejected PUT changed availability.' }
+
     $soapAction = '"http://tempuri.org/IAvailabilitySoapService/GetAvailability"'
     foreach ($case in @(@{ File = 'soap-valid-request.xml'; Valid = $true }, @{ File = 'soap-fault-request.xml'; Valid = $false })) {
         $soapBody = [IO.File]::ReadAllText((Join-Path $repoRoot $case.File))
@@ -202,8 +227,9 @@ try {
     $badCapacity = Invoke-Api POST '/transactions' $userToken @{ resourceId = '4223-R1'; quantity = 2000; days = 4 }
     Assert-Status $badCapacity 409 'Insufficient capacity rejected'
     Assert-Status (Invoke-Api POST '/transactions' $userToken @{ resourceId = 'INVALID-R9'; quantity = 1; days = 1 }) 400 'Unknown resource rejected'
-    Assert-Status (Invoke-Api POST '/transactions' $userToken @{ resourceId = '4223-R1'; quantity = 1; days = 0 }) 400 'Invalid rental duration rejected'
-    Assert-Status (Invoke-Api POST '/transactions' $userToken @{ resourceId = '4223-R1'; quantity = 0; days = 1 }) 400 'Non-positive quantity rejected'
+    Assert-Status (Invoke-Api POST '/transactions' $userToken @{ resourceId = '4223-R1'; quantity = 1; days = 5 }) 400 'Days=5 rejected'
+    Assert-Status (Invoke-Api POST '/transactions' $userToken @{ resourceId = '4223-R1'; quantity = 1; days = 0 }) 400 'Days=0 rejected'
+    Assert-Status (Invoke-Api POST '/transactions' $userToken @{ resourceId = '4223-R1'; quantity = 0; days = 1 }) 400 'Quantity=0 rejected'
     $capacityAfterFailure = Invoke-Api GET '/availability/4223-R1' $userToken
     if (($capacityAfterFailure.Body | ConvertFrom-Json).remainingCapacity -ne 4234) { throw 'Rejected capacity operation changed availability.' }
     Write-Host 'PASS rejected reservation leaves capacity unchanged'
