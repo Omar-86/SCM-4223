@@ -66,7 +66,10 @@ builder.Services.AddSingleton<IServiceBehavior,
 builder.Services.AddTransient<AvailabilitySoapService>();
 
 // OpenAPI
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi("v1", options =>
+{
+    options.AddDocumentTransformer<ServiceA.OpenApi.BearerAndExamplesTransformer>();
+});
 
 var app = builder.Build();
 
@@ -97,6 +100,37 @@ app.UseServiceModel(serviceBuilder =>
 
 // Keep the machine-readable API contract available in local and container runs.
 app.MapOpenApi();
+
+app.UseSwaggerUI(options =>
+{
+    options.RoutePrefix = "swagger-ui";
+    options.SwaggerEndpoint("/openapi/v1.json", "SCM-4223 API v1");
+});
+
+app.MapGet("/swagger", () => Results.Content("""
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SCM-4223 API</title>
+  <link rel="stylesheet" href="/swagger-ui/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="/swagger-ui/swagger-ui-bundle.js"></script>
+  <script>
+    window.ui = SwaggerUIBundle({
+      url: '/openapi/v1.json',
+      dom_id: '#swagger-ui',
+      deepLinking: true,
+      persistAuthorization: true
+    });
+  </script>
+</body>
+</html>
+""", "text/html"))
+.AllowAnonymous();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
     .AllowAnonymous();
@@ -155,6 +189,8 @@ app.MapPost("/auth/token", (
 })
 .WithSummary("Create an access token")
 .WithDescription("Exchange a configured Admin or User account for a signed JWT. Send it as a Bearer token to protected endpoints.")
+.Produces(200)
+.Produces(401)
 .AllowAnonymous();
 
 // In-memory transaction storage
@@ -165,6 +201,8 @@ var nextId = 0;
 app.MapGet("/transactions", () =>
     Results.Ok(transactions.Values))
     .WithSummary("List rental transactions")
+.Produces<RentalTransaction[]>(200)
+.Produces(401)
     .RequireAuthorization();
 
 // GET transaction by ID
@@ -176,6 +214,9 @@ app.MapGet("/transactions/{id:int}", IResult (int id) =>
     return Results.Ok(transaction);
 })
  .WithSummary("Get a rental transaction")
+.Produces<RentalTransaction>(200)
+.Produces(401)
+.ProducesProblem(404)
 .RequireAuthorization();
 
 // POST transaction
@@ -241,6 +282,10 @@ app.MapPost("/transactions", async (
         $"/transactions/{transaction.Id}", transaction);
 })
  .WithSummary("Create a rental transaction and reserve credits")
+.Produces<RentalTransaction>(201)
+.Produces(400)
+.Produces(409)
+.Produces(401)
 .RequireAuthorization();
 
 // PUT transaction: Admin only
@@ -294,6 +339,11 @@ app.MapPut("/transactions/{id:int}", async (
     return Results.Ok(transaction);
 })
  .WithSummary("Update a rental transaction (Admin only)")
+.Produces<RentalTransaction>(200)
+.Produces(400)
+.Produces(401)
+.Produces(403)
+.ProducesProblem(404)
 .RequireAuthorization(policy => policy.RequireRole("Admin"));
 
 // DELETE transaction: Admin only
@@ -331,6 +381,10 @@ app.MapDelete("/transactions/{id:int}", async (
     return Results.NoContent();
 })
  .WithSummary("Cancel a rental transaction and release credits (Admin only)")
+.Produces(204)
+.Produces(401)
+.Produces(403)
+.ProducesProblem(404)
 .RequireAuthorization(policy => policy.RequireRole("Admin"));
 
 // WebSocket endpoint: valid JWT required
@@ -377,6 +431,8 @@ app.MapGet("/availability/{resourceId}", async (
     }
 })
  .WithSummary("Read resource availability")
+.Produces(200)
+.Produces(401)
 .RequireAuthorization();
 
 // Admin Reset endpoint
@@ -411,6 +467,10 @@ app.MapPost("/admin/reset", async (
         return Results.StatusCode(503);
     }
 })
+.Produces(200)
+.Produces(401)
+.Produces(403)
+.ProducesProblem(500)
 .RequireAuthorization(policy => policy.RequireRole("Admin"));
 
 app.Run();
